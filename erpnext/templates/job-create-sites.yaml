@@ -1,0 +1,166 @@
+{{- if .Values.jobs.createSite.enabled }}
+{{- $j := .Values.jobs.createSite }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  {{- if $j.jobName }}
+  name: {{ $j.jobName }}
+  {{- else }}
+  name: {{ template "erpnext.fullname" . }}-create-sites-{{ $j.revision }}
+  {{- end }}
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+  {{- with $j.annotations }}
+  annotations:
+    {{- range $key, $value := . }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+  {{- end }}
+spec:
+  backoffLimit: {{ $j.backoffLimit }}
+  template:
+    spec:
+      restartPolicy: Never
+    {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+      serviceAccountName: {{ template "erpnext.serviceAccountName" $ }}
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      initContainers:
+      - name: wait-for-config
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["bash", "-c"]
+        args:
+        - |
+          for i in $(seq 1 120); do
+            jq -e '.db_host and .redis_cache and .redis_queue' sites/common_site_config.json >/dev/null 2>&1 && exit 0
+            echo "waiting for sites/common_site_config.json"; sleep 5
+          done
+          exit 1
+        securityContext:
+          {{- toYaml $.Values.securityContext | nindent 10 }}
+        volumeMounts:
+        - {name: sites-dir, mountPath: /home/frappe/frappe-bench/sites}
+      containers:
+      - name: create-sites
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -uo pipefail
+          degraded=0
+          export LOCK_FILE=/home/frappe/frappe-bench/logs/proxysql-sync.lock
+          for SITE in ${SITES}; do
+            if [[ -f "sites/${SITE}/site_config.json" ]]; then
+              echo "Site ${SITE} already exists, skipping creation"
+            else
+              echo "Creating ${SITE} (direct to Galera)"
+              if ! bench new-site "${SITE}" \
+                    --no-mariadb-socket \
+                    --db-type="${DB_TYPE}" \
+                    --db-host="${GALERA_HOST}" --db-port="${GALERA_PORT}" \
+                    --admin-password="${ADMIN_PASSWORD}" \
+                    --mariadb-root-username="${DB_ROOT_USER}" \
+                    --mariadb-root-password="${DB_ROOT_PASSWORD}"; then
+                echo "ERROR: creation of ${SITE} failed"; degraded=1; continue
+              fi
+            fi
+            bash /scripts/finalize-site.sh "${SITE}" || { echo "WARN: ${SITE} not behind ProxySQL yet"; degraded=1; }
+
+            for APP in ${APPS}; do
+              if bench --site "${SITE}" list-apps | grep -qx "${APP}"; then
+                echo "${APP} already installed on ${SITE}, skipping"
+              else
+                echo "Installing ${APP} on ${SITE}"
+                if ! bench --site "${SITE}" install-app "${APP}"; then
+                  echo "ERROR: Failed to install ${APP} on ${SITE}"
+                  degraded=1
+                fi
+              fi
+            done
+          done
+          rm -f currentsite.txt
+          exit ${degraded}
+        env:
+        - {name: SITES,         value: {{ default (list $j.siteName) $j.sites | join " " | quote }}}
+        - {name: APPS,          value: {{ $j.installApps | join " " | quote }}}
+        - {name: DB_TYPE,       value: {{ $j.dbType | quote }}}
+        - {name: DB_HOST,       value: {{ .Values.dbHost | quote }}}
+        - {name: DB_PORT,       value: {{ .Values.dbPort | quote }}}
+        - {name: GALERA_HOST,   value: {{ .Values.galeraHost | quote }}}
+        - {name: GALERA_PORT,   value: {{ .Values.galeraPort | quote }}}
+        - {name: PX_ADMIN_PORT, value: {{ $j.proxysqlAdminPort | quote }}}
+        - {name: DB_ROOT_USER,  value: {{ .Values.dbRootUser | quote }}}
+        - name: DB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.dbExistingSecret }}
+              key: {{ .Values.dbExistingSecretPasswordKey }}
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $j.adminExistingSecret }}
+              key: {{ $j.adminExistingSecretKey }}
+        - name: SYNC_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: sync_user
+        - name: SYNC_PW
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: sync_password
+        - name: PX_ADMIN_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: radmin_user
+        - name: PX_ADMIN_PW
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: radmin_password
+        resources:
+          {{- toYaml $j.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml $.Values.securityContext | nindent 10 }}
+        volumeMounts:
+        - {name: sites-dir, mountPath: /home/frappe/frappe-bench/sites}
+        - {name: logs,      mountPath: /home/frappe/frappe-bench/logs}
+        - {name: scripts,   mountPath: /scripts}
+      volumes:
+      - name: sites-dir
+        {{- if .Values.persistence.worker.enabled }}
+        persistentVolumeClaim:
+          {{- if .Values.persistence.worker.existingClaim }}
+          claimName: {{ .Values.persistence.worker.existingClaim }}
+          {{- else }}
+          claimName: {{ template "erpnext.fullname" . }}
+          {{- end }}
+          readOnly: false
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      - name: logs
+        emptyDir: {}
+      - name: scripts
+        configMap:
+          name: {{ template "erpnext.fullname" . }}-proxysql-scripts
+      {{- with $j.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $j.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $j.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

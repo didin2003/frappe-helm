@@ -1,24 +1,31 @@
 {{- if and .Values.jobs.createMultipleSites.enabled (not .Values.jobs.createSite.enabled) }}
+{{- $m := .Values.jobs.createMultipleSites }}
+{{- $spec := list }}
+{{- range $m.sites }}
+{{- $apps := .installApps | default $m.installApps }}
+{{- $spec = append $spec (printf "%s=%s" .name (join "," $apps)) }}
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  {{- if .Values.jobs.createMultipleSites.jobName }}
-  name: {{ .Values.jobs.createMultipleSites.jobName }}
+  {{- if $m.jobName }}
+  name: {{ $m.jobName }}
   {{- else }}
-  name: {{ template "erpnext.fullname" . }}-new-sites-{{ now | date "20060102150405" }}
+  name: {{ template "erpnext.fullname" . }}-create-sites-{{ $m.revision }}
   {{- end }}
   labels:
     {{- include "erpnext.labels" . | nindent 4 }}
+  {{- with $m.annotations }}
   annotations:
-{{- with .Values.jobs.createMultipleSites.annotations }}
-{{- range $key, $value := . }}
+    {{- range $key, $value := . }}
     {{ $key }}: {{ $value | quote }}
-{{- end }}
-{{- end }}
+    {{- end }}
+  {{- end }}
 spec:
-  backoffLimit: {{ .Values.jobs.createMultipleSites.backoffLimit }}
+  backoffLimit: {{ $m.backoffLimit }}
   template:
     spec:
+      restartPolicy: Never
     {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -27,219 +34,138 @@ spec:
       securityContext:
         {{- toYaml $.Values.podSecurityContext | nindent 8 }}
       initContainers:
-        - name: validate-config
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["bash", "-c"]
-          args:
-            - >
-              export start=`date +%s`;
-              until [[ -n `grep -hs ^ sites/common_site_config.json | jq -r ".db_host // empty"` ]] && \
-                [[ -n `grep -hs ^ sites/common_site_config.json | jq -r ".redis_cache // empty"` ]] && \
-                [[ -n `grep -hs ^ sites/common_site_config.json | jq -r ".redis_queue // empty"` ]];
-              do
-                echo "Waiting for sites/common_site_config.json to be created";
-                sleep 5;
-                if (( `date +%s`-start > 600 )); then
-                  echo "could not find sites/common_site_config.json with required keys";
-                  exit 1
-                fi
-              done;
-              echo "sites/common_site_config.json found";
-
-              echo "Waiting for database to be reachable...";
-              wait-for-it -t 180 $(DB_HOST):$(DB_PORT);
-              echo "Database is reachable.";
-          env:
-            - name: "DB_HOST"
-              {{- if or .Values.mariadb.enabled (get .Values "mariadb-subchart").enabled }}
-              value: {{ .Release.Name }}-mariadb-subchart
-              {{- else if or .Values.postgresql.enabled (get .Values "postgresql-subchart").enabled }}
-              value: {{ .Release.Name }}-postgresql-subchart
-              {{- else if (get .Values "mariadb-sts").enabled }}
-              value: {{ include "erpnext.fullname" . }}-mariadb-sts
-              {{- else if (get .Values "postgresql-sts").enabled }}
-              value: {{ include "erpnext.fullname" . }}-postgresql-sts
-              {{- else }}
-              value: "{{ .Values.dbHost }}"
-              {{- end }}
-            - name: "DB_PORT"
-              {{- if or .Values.mariadb.enabled (get .Values "mariadb-subchart").enabled }}
-              value: "3306"
-              {{- else if or .Values.postgresql.enabled (get .Values "postgresql-subchart").enabled }}
-              value: "5432"
-              {{- else if .Values.dbPort }}
-              value: {{ .Values.dbPort | quote }}
-              {{- else if eq .Values.jobs.createMultipleSites.dbType "mariadb" }}
-              value: "3306"
-              {{- else if eq .Values.jobs.createMultipleSites.dbType "postgres" }}
-              value: "5432"
-              {{- end }}
-          resources:
-            {{- toYaml .Values.jobs.createMultipleSites.resources | nindent 12 }}
-          securityContext:
-            {{- toYaml $.Values.securityContext | nindent 12 }}
-          volumeMounts:
-            - name: sites-dir
-              mountPath: /home/frappe/frappe-bench/sites
-      containers:
-      - name: create-site
+      - name: wait-for-config
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         command: ["bash", "-c"]
         args:
-          - |
-            set -euo pipefail
-
-            {{- range $site := .Values.jobs.createMultipleSites.sites }}
-
-            echo "Creating site {{ $site.name }}"
-
-            bench new-site "{{ $site.name }}" \
-              --mariadb-user-host-login-scope='%' \
-              --db-type="${DB_TYPE}" \
-              --db-host="${DB_HOST}" \
-              --db-port="${DB_PORT}" \
-              --admin-password="${ADMIN_PASSWORD}" \
-              --mariadb-root-username="${DB_ROOT_USER}" \
-              --mariadb-root-password="${DB_ROOT_PASSWORD}" \
-              {{- if $.Values.jobs.createMultipleSites.forceCreate }}
-              --force \
-              {{- end }}
-              {{- if $site.installApps }}
-              {{- range $site.installApps }}
-              --install-app="{{ . }}" \
-              {{- end }}
-              {{- end }}
-
-            echo "Site {{ $site.name }} completed successfully."
-
-            {{- end }}
-
-            rm -f currentsite.txt
-
-        env:
-          - name: "SITE_NAME"
-            value: "{{ .Values.jobs.createMultipleSites.siteName }}"
-          - name: "DB_TYPE"
-            value: {{ .Values.jobs.createMultipleSites.dbType }}
-          - name: DB_HOST
-            {{- if or .Values.mariadb.enabled (get .Values "mariadb-subchart").enabled }}
-            value: {{ .Release.Name }}-mariadb-subchart
-            {{- else if or .Values.postgresql.enabled (get .Values "postgresql-subchart").enabled }}
-            value: {{ .Release.Name }}-postgresql-subchart
-            {{- else if (get .Values "mariadb-sts").enabled }}
-            value: {{ include "erpnext.fullname" . }}-mariadb-sts
-            {{- else if (get .Values "postgresql-sts").enabled }}
-            value: {{ include "erpnext.fullname" . }}-postgresql-sts
-            {{- else }}
-            value: "{{ .Values.dbHost }}"
-            {{- end }}
-          - name: "DB_PORT"
-            {{- if or .Values.mariadb.enabled (get .Values "mariadb-subchart").enabled }}
-            value: "3306"
-            {{- else if or .Values.postgresql.enabled (get .Values "postgresql-subchart").enabled }}
-            value: "5432"
-            {{- else if .Values.dbPort }}
-            value: {{ .Values.dbPort | quote }}
-            {{- else if eq .Values.jobs.createMultipleSites.dbType "mariadb" }}
-            value: "3306"
-            {{- else if eq .Values.jobs.createMultipleSites.dbType "postgresql" }}
-            value: "5432"
-            {{- end }}
-          - name: "DB_ROOT_USER"
-            {{- if or .Values.mariadb.enabled (get .Values "mariadb-subchart").enabled }}
-            value: "root"
-            {{- else if or .Values.postgresql.enabled (get .Values "postgresql-subchart").enabled }}
-            value: "postgres"
-            {{- else }}
-            value: "{{ .Values.dbRootUser }}"
-            {{- end }}
-          - name: "DB_ROOT_PASSWORD"
-            {{- if (get .Values "mariadb-sts").enabled }}
-            valueFrom:
-              secretKeyRef:
-                key: mariadb-root-password
-                name: {{ template "erpnext.fullname" . }}
-            {{- else if (index .Values "postgresql-sts").enabled }}
-            valueFrom:
-              secretKeyRef:
-                key: postgresql-password
-                name: {{ template "erpnext.fullname" . }}
-            {{- else if or .Values.mariadb.enabled (get .Values "mariadb-subchart").enabled }}
-            valueFrom:
-              secretKeyRef:
-                name: {{ .Release.Name }}-mariadb-subchart
-                key: mariadb-root-password
-            {{- else if or .Values.postgresql.enabled (get .Values "postgresql-subchart").enabled }}
-            valueFrom:
-              secretKeyRef:
-                name: {{ .Release.Name }}-postgresql-subchart
-                key: postgres-password
-            {{- else if .Values.dbExistingSecret }}
-            valueFrom:
-              secretKeyRef:
-                key: {{ .Values.dbExistingSecretPasswordKey }}
-                name: {{ .Values.dbExistingSecret }}
-            {{- else if .Values.dbRootPassword }}
-            valueFrom:
-              secretKeyRef:
-                key: db-root-password
-                name: {{ template "erpnext.fullname" . }}
-            {{- end }}
-          - name: "ADMIN_PASSWORD"
-            {{- if .Values.jobs.createMultipleSites.adminExistingSecret }}
-            valueFrom:
-              secretKeyRef:
-                key: {{ .Values.jobs.createMultipleSites.adminExistingSecretKey }}
-                name: {{ .Values.jobs.createMultipleSites.adminExistingSecret }}
-            {{- else}}
-            value: "{{ .Values.jobs.createMultipleSites.adminPassword }}"
-            {{- end }}
-        resources:
-          {{- toYaml .Values.jobs.createMultipleSites.resources | nindent 10 }}
+        - |
+          for i in $(seq 1 120); do
+            jq -e '.db_host and .redis_cache and .redis_queue' sites/common_site_config.json >/dev/null 2>&1 && exit 0
+            echo "waiting for sites/common_site_config.json"; sleep 5
+          done
+          exit 1
         securityContext:
           {{- toYaml $.Values.securityContext | nindent 10 }}
         volumeMounts:
-          - name: sites-dir
-            mountPath: /home/frappe/frappe-bench/sites
-          - name: logs
-            mountPath: /home/frappe/frappe-bench/logs
-      restartPolicy: Never
+        - {name: sites-dir, mountPath: /home/frappe/frappe-bench/sites}
+      containers:
+      - name: create-sites
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["bash", "-c"]
+        args:
+        - |
+          set -uo pipefail
+          degraded=0
+          export LOCK_FILE=/home/frappe/frappe-bench/logs/proxysql-sync.lock
+          for ENTRY in ${SITES_SPEC}; do
+            SITE="${ENTRY%%=*}"
+            APPS="${ENTRY#*=}"
+            if [[ -f "sites/${SITE}/site_config.json" ]]; then
+              echo "Site ${SITE} already exists, skipping creation"
+            else
+              echo "Creating ${SITE} (direct to Galera)"
+              if ! bench new-site "${SITE}" \
+                    --no-mariadb-socket \
+                    --db-type="${DB_TYPE}" \
+                    --db-host="${GALERA_HOST}" --db-port="${GALERA_PORT}" \
+                    --admin-password="${ADMIN_PASSWORD}" \
+                    --mariadb-root-username="${DB_ROOT_USER}" \
+                    --mariadb-root-password="${DB_ROOT_PASSWORD}"; then
+                echo "ERROR: creation of ${SITE} failed"; degraded=1; continue
+              fi
+            fi
+            bash /scripts/finalize-site.sh "${SITE}" || { echo "WARN: ${SITE} not behind ProxySQL yet"; degraded=1; }
+
+            for APP in ${APPS//,/ }; do
+              if bench --site "${SITE}" list-apps | grep -qx "${APP}"; then
+                echo "${APP} already installed on ${SITE}, skipping"
+              else
+                echo "Installing ${APP} on ${SITE}"
+                if ! bench --site "${SITE}" install-app "${APP}"; then
+                  echo "ERROR: Failed to install ${APP} on ${SITE}"
+                  degraded=1
+                fi
+              fi
+            done
+          done
+          rm -f currentsite.txt
+          exit ${degraded}
+        env:
+        - {name: SITES_SPEC,    value: {{ join " " $spec | quote }}}
+        - {name: DB_TYPE,       value: {{ $m.dbType | quote }}}
+        - {name: DB_HOST,       value: {{ .Values.dbHost | quote }}}
+        - {name: DB_PORT,       value: {{ .Values.dbPort | quote }}}
+        - {name: GALERA_HOST,   value: {{ .Values.galeraHost | quote }}}
+        - {name: GALERA_PORT,   value: {{ .Values.galeraPort | quote }}}
+        - {name: PX_ADMIN_PORT, value: {{ $m.proxysqlAdminPort | quote }}}
+        - {name: DB_ROOT_USER,  value: {{ .Values.dbRootUser | quote }}}
+        - name: DB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.dbExistingSecret }}
+              key: {{ .Values.dbExistingSecretPasswordKey }}
+        - name: ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $m.adminExistingSecret }}
+              key: {{ $m.adminExistingSecretKey }}
+        - name: SYNC_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: sync_user
+        - name: SYNC_PW
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: sync_password
+        - name: PX_ADMIN_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: radmin_user
+        - name: PX_ADMIN_PW
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.proxysqlSync.existingSecret }}
+              key: radmin_password
+        resources:
+          {{- toYaml $m.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml $.Values.securityContext | nindent 10 }}
+        volumeMounts:
+        - {name: sites-dir, mountPath: /home/frappe/frappe-bench/sites}
+        - {name: logs,      mountPath: /home/frappe/frappe-bench/logs}
+        - {name: scripts,   mountPath: /scripts}
       volumes:
-        - name: sites-dir
-          {{- if .Values.persistence.worker.enabled }}
-          persistentVolumeClaim:
-            {{- if .Values.persistence.worker.existingClaim }}
-            claimName: {{ .Values.persistence.worker.existingClaim }}
-            {{- else }}
-            claimName: {{ template "erpnext.fullname" . }}
-            {{- end }}
-            readOnly: false
+      - name: sites-dir
+        {{- if .Values.persistence.worker.enabled }}
+        persistentVolumeClaim:
+          {{- if .Values.persistence.worker.existingClaim }}
+          claimName: {{ .Values.persistence.worker.existingClaim }}
           {{- else }}
-          emptyDir: {}
+          claimName: {{ template "erpnext.fullname" . }}
           {{- end }}
-        - name: logs
-          {{- if .Values.persistence.logs.enabled }}
-          persistentVolumeClaim:
-            {{- if .Values.persistence.logs.existingClaim }}
-            claimName: {{ .Values.persistence.logs.existingClaim }}
-            {{- else }}
-            claimName: {{ template "erpnext.fullname" . }}-logs
-            {{- end }}
-            readOnly: false
-          {{- else }}
-          emptyDir: {}
-          {{- end }}
-      {{- with .Values.jobs.createMultipleSites.nodeSelector }}
+          readOnly: false
+        {{- else }}
+        emptyDir: {}
+        {{- end }}
+      - name: logs
+        emptyDir: {}
+      - name: scripts
+        configMap:
+          name: {{ template "erpnext.fullname" . }}-proxysql-scripts
+      {{- with $m.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.jobs.createMultipleSites.affinity }}
+      {{- with $m.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.jobs.createMultipleSites.tolerations }}
+      {{- with $m.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

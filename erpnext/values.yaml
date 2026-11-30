@@ -21,6 +21,27 @@ galeraPort: 3306
 proxysqlSync:
   existingSecret: "proxysql-sync"
 
+#ProxySQL Configuration
+proxysql:
+  enabled: true
+  namespace: database
+  replicas: 1
+  image: proxysql/proxysql:2.6.3
+  configSecret: proxysql-config
+  syncSecret: proxysql-sync
+
+#Gardb Configuration
+garbd:
+  enabled: true
+  namespace: database
+  image: ubuntu:24.04
+  shards:
+    - id: "001"
+      node: talos-worker1
+      group: galera-shard-001
+      peers: "192.168.0.151:4567,192.168.0.152:4567"
+    # add shard 002 here, with its own node, group and peers
+
 # Configure external redis host
 externalRedis:
   cache:
@@ -390,6 +411,7 @@ jobs:
     installApps:
     - "erpnext"
     dbType: "mariadb"
+    proxysqlAdminPort: "6032"
     backoffLimit: 0
     resources: {}
     nodeSelector: {}
@@ -411,6 +433,7 @@ jobs:
     adminPassword: ""
     adminExistingSecret: "frappe-db-root"
     adminExistingSecretKey: "admin-password"
+    proxysqlAdminPort: "6032"
     dbType: "mariadb"
     backoffLimit: 0
     resources: {}

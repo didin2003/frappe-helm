@@ -1,0 +1,38 @@
+{{- if .Values.garbd.enabled }}
+{{- range .Values.garbd.shards }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shard{{ .id }}-garbd
+  namespace: {{ $.Values.garbd.namespace | default $.Release.Namespace }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: garbd, shard: {{ .id | quote }}}
+  template:
+    metadata:
+      labels: {app: garbd, shard: {{ .id | quote }}}
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      nodeSelector:
+        kubernetes.io/hostname: {{ .node }}
+      containers:
+      - name: garbd
+        image: {{ $.Values.garbd.image }}
+        command: ["/bin/bash","-c"]
+        args:
+        - |
+          apt-get update && apt-get install -y galera-arbitrator-4
+          exec garbd \
+            --address "gcomm://{{ .peers }}" \
+            --group "{{ .group }}" \
+            --options "gmcast.listen_addr=tcp://0.0.0.0:4567"
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: 200m, memory: 512Mi}
+{{- end }}
+{{- end }}

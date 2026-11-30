@@ -1,0 +1,10 @@
+{{- if or .Values.jobs.createSite.enabled .Values.jobs.createMultipleSites.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ template "erpnext.fullname" . }}-proxysql-scripts
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+data:
+{{ (.Files.Glob "scripts/*.sh").AsConfig | indent 2 }}
+{{- end }}

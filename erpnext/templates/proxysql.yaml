@@ -1,0 +1,65 @@
+{{- if .Values.proxysql.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: proxysql
+  namespace: {{ .Values.proxysql.namespace | default .Release.Namespace }}
+spec:
+  selector: {app: proxysql}
+  ports:
+  - {name: mysql, port: 6033, targetPort: 6033}
+  - {name: admin, port: 6032, targetPort: 6032}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proxysql
+  namespace: {{ .Values.proxysql.namespace | default .Release.Namespace }}
+spec:
+  replicas: {{ .Values.proxysql.replicas }}
+  selector: {matchLabels: {app: proxysql}}
+  template:
+    metadata: {labels: {app: proxysql}}
+    spec:
+      containers:
+      - name: proxysql
+        image: {{ .Values.proxysql.image }}
+        volumeMounts:
+        - {name: cfg, mountPath: /etc/proxysql.cnf, subPath: proxysql.cnf}
+      - name: user-sync
+        image: {{ .Values.proxysql.image }}
+        env:
+        - name: ADMIN_USER
+          valueFrom: {secretKeyRef: {name: {{ .Values.proxysql.syncSecret }}, key: radmin_user}}
+        - name: ADMIN_PW
+          valueFrom: {secretKeyRef: {name: {{ .Values.proxysql.syncSecret }}, key: radmin_password}}
+        - name: SYNC_USER
+          valueFrom: {secretKeyRef: {name: {{ .Values.proxysql.syncSecret }}, key: sync_user}}
+        - name: FRAPPE_PW
+          valueFrom: {secretKeyRef: {name: {{ .Values.proxysql.syncSecret }}, key: sync_password}}
+        - name: FRAPPE_PW
+        command: ["/bin/bash","-c"]
+        args:
+        - |
+          echo "[sync] started"
+          last=""
+          while true; do
+            rows=$(mysql -h127.0.0.1 -P6033 -u"$SYNC_USER" -p"$FRAPPE_PW" -N -B \
+              -e "SELECT User, Password FROM mysql.user WHERE User LIKE '\_%' AND Password <> ''" 2>/dev/null) || { sleep 5; continue; }
+            cur=$(echo "$rows" | md5sum)
+            if [ "$cur" != "$last" ]; then
+              sql=""
+              while IFS=$'\t' read -r u h; do
+                [ -n "$u" ] && sql+="REPLACE INTO mysql_users(username,password,default_hostgroup,active) VALUES ('$u','$h',101,1);"
+              done <<< "$rows"
+              if mysql -h127.0.0.1 -P6032 -u"$ADMIN_USER" -p"$ADMIN_PW" -e "${sql}LOAD MYSQL USERS TO RUNTIME; SAVE MYSQL USERS TO DISK;" 2>/dev/null; then
+                echo "[sync] loaded $(echo "$rows" | grep -c .) tenant user(s)"
+                last="$cur"
+              fi
+            fi
+            sleep 5
+          done
+      volumes:
+      - name: cfg
+        secret: {secretName: {{ .Values.proxysql.configSecret }}}
+{{- end }}
