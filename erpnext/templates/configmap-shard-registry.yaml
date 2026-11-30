@@ -1,0 +1,11 @@
+{{- if .Values.shardRegistry.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shard-registry
+  labels:
+    {{- include "erpnext.labels" . | nindent 4 }}
+data:
+  registry.json: |
+{{ dict "shards" .Values.shardRegistry.shards | toPrettyJson | indent 4 }}
+{{- end }}

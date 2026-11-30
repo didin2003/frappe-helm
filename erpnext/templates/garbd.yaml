@@ -11,19 +11,34 @@ spec:
   strategy:
     type: Recreate
   selector:
-    matchLabels: {app: garbd, shard: {{ .id | quote }}}
+    matchLabels:
+      app: garbd
+      shard: {{ .id | quote }}
   template:
     metadata:
-      labels: {app: garbd, shard: {{ .id | quote }}}
+      labels:
+        app: garbd
+        shard: {{ .id | quote }}
     spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
+      {{- if .node }}
       nodeSelector:
         kubernetes.io/hostname: {{ .node }}
+      {{- end }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: garbd
       containers:
       - name: garbd
         image: {{ $.Values.garbd.image }}
-        command: ["/bin/bash","-c"]
+        command: ["/bin/bash", "-c"]
         args:
         - |
           apt-get update && apt-get install -y galera-arbitrator-4

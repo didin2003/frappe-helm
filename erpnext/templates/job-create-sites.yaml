@@ -52,6 +52,13 @@ spec:
         args:
         - |
           set -uo pipefail
+          if [ -f /registry/registry.json ]; then
+            GALERA_HOST=$(jq -r '[.shards[] | select(.state=="ACTIVE")][0].galera_vip // empty' /registry/registry.json)
+          fi
+          if [ -z "${GALERA_HOST:-}" ]; then
+            echo "ERROR: no ACTIVE shard found in registry"; exit 1
+          fi
+          echo "Using Galera VIP ${GALERA_HOST}"
           degraded=0
           export LOCK_FILE=/home/frappe/frappe-bench/logs/proxysql-sync.lock
           for SITE in ${SITES}; do
@@ -133,6 +140,7 @@ spec:
         - {name: sites-dir, mountPath: /home/frappe/frappe-bench/sites}
         - {name: logs,      mountPath: /home/frappe/frappe-bench/logs}
         - {name: scripts,   mountPath: /scripts}
+        - {name: registry,  mountPath: /registry}
       volumes:
       - name: sites-dir
         {{- if .Values.persistence.worker.enabled }}
@@ -151,6 +159,9 @@ spec:
       - name: scripts
         configMap:
           name: {{ template "erpnext.fullname" . }}-proxysql-scripts
+      - name: registry
+        configMap:
+          name: shard-registry
       {{- with $j.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

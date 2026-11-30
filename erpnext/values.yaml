@@ -42,6 +42,25 @@ garbd:
       peers: "192.168.0.151:4567,192.168.0.152:4567"
     # add shard 002 here, with its own node, group and peers
 
+
+# Shared Registry Config
+
+shardRegistry:
+  enabled: true
+  shards:
+    shard1:
+      state: ACTIVE
+      galera_vip: "192.168.0.203"
+      writer_hostgroup: 101
+      backup_writer_hostgroup: 103
+      reader_hostgroup: 102
+    shard2:
+      state: DRAINING
+      galera_vip: "192.168.1.223"
+      writer_hostgroup: 201
+      backup_writer_hostgroup: 203
+      reader_hostgroup: 202
+
 # Configure external redis host
 externalRedis:
   cache:

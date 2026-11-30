@@ -10,3 +10,7 @@ OK    product012.test
 OK    product010.test
 OK    product011.test
 OK    product009.test
+OK    product013.test
+OK    product014.test
+OK    product015.test
+OK    product016.test
