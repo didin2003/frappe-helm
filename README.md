@@ -260,8 +260,16 @@ Verify:
 ```bash
 kubectl get secret frappe-secret -n erpnext
 ```
+Create a Kubernetes Secret containining the s3 Credentails.
 
-Create and Kubernetes Secret containining the sync_user, sync_password, radmin_user and radmin_password.
+```bash
+kubectl create secret generic frappe-s3-credentials \
+ --namespace erpnext \
+ --from-literal=access-key='YOUR_AWS_ACCESS_KEY_ID' \
+ --from-literal=secret-key='YOUR_AWS_SECRET_ACCESS_KEY'
+```
+
+Create a Kubernetes Secret containining the sync_user, sync_password, radmin_user and radmin_password.
 
 ```bash
 kubectl create secret generic proxysql-sync -n production \
