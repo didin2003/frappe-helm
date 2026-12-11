@@ -1,2 +1,0 @@
-SKIP  prod002.test (exists)
-SKIP  prod001.test (exists)

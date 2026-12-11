@@ -1,2 +1,0 @@
-OK    prod002.test
-OK    prod001.test
