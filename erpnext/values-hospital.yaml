@@ -11,16 +11,13 @@ dbRootPassword: ""
 dbRds: false
 dbExistingSecret: "frappe-db-root"
 dbExistingSecretPasswordKey: "db-root-password"
-
 # Direct Galera connection for site creation
 galeraHost: "192.168.0.203"
 galeraPort: 3306
-
 # ---- Secret holding the ProxySQL sync credentials (must exist in this release's namespace) ----
 # keys: sync_user, sync_password, radmin_user, radmin_password
 proxysqlSync:
   existingSecret: "proxysql-sync"
-
 #ProxySQL Configuration
 proxysql:
   enabled: true
@@ -29,7 +26,6 @@ proxysql:
   image: proxysql/proxysql:2.6.3
   configSecret: proxysql-config
   syncSecret: proxysql-sync
-
 #Gardb Configuration
 garbd:
   enabled: true
@@ -40,11 +36,8 @@ garbd:
       node: talos-worker1
       group: galera-shard-001
       peers: "192.168.0.151:4567,192.168.0.152:4567"
-    # add shard 002 here, with its own node, group and peers
-
-
+  # add shard 002 here, with its own node, group and peers
 # Shared Registry Config
-
 shardRegistry:
   enabled: true
   shards:
@@ -60,7 +53,6 @@ shardRegistry:
       writer_hostgroup: 201
       backup_writer_hostgroup: 203
       reader_hostgroup: 202
-
 # Configure external redis host
 externalRedis:
   cache:
@@ -71,14 +63,12 @@ externalRedis:
     host: "192.168.1.152"
     port: 11000
     username: "default"
-
 image:
   repository: 290664756271.dkr.ecr.us-east-1.amazonaws.com/frappe-hospital
-  tag: "1"
+  tag: "18"
   pullPolicy: IfNotPresent
 imagePullSecrets:
   - name: ecr-pull
-
 nginx:
   podAnnotations: {}
   replicaCount: 1
@@ -128,7 +118,6 @@ nginx:
   envVars: []
   initContainers: []
   sidecars: []
-
 worker:
   gunicorn:
     podAnnotations: {}
@@ -160,7 +149,6 @@ worker:
     envVars: []
     initContainers: []
     sidecars: []
-
   default:
     podAnnotations: {}
     replicaCount: 1
@@ -183,7 +171,6 @@ worker:
     envVars: []
     initContainers: []
     sidecars: []
-
   short:
     podAnnotations: {}
     replicaCount: 1
@@ -206,7 +193,6 @@ worker:
     envVars: []
     initContainers: []
     sidecars: []
-
   long:
     podAnnotations: {}
     replicaCount: 1
@@ -229,7 +215,6 @@ worker:
     envVars: []
     initContainers: []
     sidecars: []
-
   scheduler:
     podAnnotations: {}
     replicaCount: 1
@@ -246,8 +231,6 @@ worker:
     envVars: []
     initContainers: []
     sidecars: []
-
-
   # Custom topologySpreadConstraints (uncomment and modify to override defaults)
   # topologySpreadConstraints:
   #   - maxSkew: 2
@@ -259,8 +242,6 @@ worker:
     maxSkew: 1
     topologyKey: kubernetes.io/hostname
     whenUnsatisfiable: DoNotSchedule
-
-
   healthProbe: |
     exec:
       command:
@@ -289,8 +270,6 @@ worker:
     initialDelaySeconds: 15
     periodSeconds: 5
     timeoutSeconds: 5
-
-
 socketio:
   podAnnotations: {}
   replicaCount: 1
@@ -320,7 +299,6 @@ socketio:
   envVars: []
   initContainers: []
   sidecars: []
-
 persistence:
   worker:
     enabled: true
@@ -328,7 +306,7 @@ persistence:
     size: 8Gi
     storageClass: "ceph-cephfs"
     accessModes:
-    - ReadWriteMany
+      - ReadWriteMany
   logs:
     # Container based log search and analytics stack recommended
     enabled: false
@@ -336,57 +314,52 @@ persistence:
     size: 8Gi
     # storageClass: "nfs"
     accessModes:
-    - ReadWriteMany
-
+      - ReadWriteMany
 # Ingress
 ingress:
   ingressName: ""
   className: nginx
   enabled: true
   annotations: {}
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
-    # cert-manager.io/cluster-issuer: letsencrypt-prod
+  # kubernetes.io/ingress.class: nginx
+  # kubernetes.io/tls-acme: "true"
+  # cert-manager.io/cluster-issuer: letsencrypt-prod
   hosts:
-  - host: didin.test
-    paths:
-    - path: /
-      pathType: Prefix
-  - host: manu.test
-    paths:
-      - path: /
-        pathType: Prefix
-
-  - host: multi.test
-    paths:
-      - path: /
-        pathType: Prefix
-
-  - host: production1.test
-    paths:
-      - path: /
-        pathType: Prefix
+    - host: didin.test
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: manu.test
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: multi.test
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: production1.test
+      paths:
+        - path: /
+          pathType: Prefix
   tls: []
   #  - secretName: auth-server-tls
   #    hosts:
   #      - auth-server.local
-
 httproute:
   enabled: false
   name: ""
   annotations: {}
   parentRefs:
-  - gatewayName: "public-gateway"
-    gatewayNamespace: "networking"
+    - gatewayName: "public-gateway"
+      gatewayNamespace: "networking"
       # gatewayKind: "Gateway"
-    gatewaySectionName: "http"
+      gatewaySectionName: "http"
   hostnames:
-  - "erp.example.com"
+    - "erp.example.com"
   rules:
-  - matches:
-    - pathType: "PathPrefix"
-      path: "/"
-
+    - matches:
+        - pathType: "PathPrefix"
+          path: "/"
 jobs:
   volumePermissions:
     # jobName: ""
@@ -396,7 +369,6 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   configure:
     # jobName: ""
     enabled: true
@@ -430,7 +402,7 @@ jobs:
     adminExistingSecret: "frappe-db-root"
     adminExistingSecretKey: "admin-password"
     installApps:
-    - "erpnext"
+      - "erpnext"
     dbType: "mariadb"
     proxysqlAdminPort: "6032"
     backoffLimit: 0
@@ -438,19 +410,18 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   createMultipleSites:
     # jobName: ""
     enabled: false
     forceCreate: false
     sites:
-    - name: "multi.test"
-      installApps:
-      - "erpnext"
-      - "hrms"
-    - name: "multiple.site"
-      installApps:
-      - "erpnext"
+      - name: "multi.test"
+        installApps:
+          - "erpnext"
+          - "hrms"
+      - name: "multiple.site"
+        installApps:
+          - "erpnext"
     adminPassword: ""
     adminExistingSecret: "frappe-db-root"
     adminExistingSecretKey: "admin-password"
@@ -479,37 +450,30 @@ jobs:
     enabled: false
     forced: false
     siteName: "erp.demo.demo"
-
     s3:
       bucket: "biz-backups"
       prefix: "frappe-backups"
       region: "us-east-1"
       existingSecret: "frappe-s3-credentials"
-
     backoffLimit: 0
     resources: {}
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   dropMultipleSites:
     # jobName: ""
     enabled: false
-
     # Force deletion of sites without confirmation
     forced: false
-
     # List of sites to be dropped
     sites:
       - name: "erp.demo.demo"
       - name: "site2.example.com"
-
     s3:
       bucket: "biz-backups"
       prefix: "frappe-backups"
       region: "us-east-1"
       existingSecret: "frappe-s3-credentials"
-
     backoffLimit: 0
     resources: {}
     nodeSelector: {}
@@ -546,7 +510,6 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   backupMultipleSites:
     enabled: false
     withFiles: true
@@ -555,7 +518,6 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   backupMultipleSitesCronJob:
     enabled: false
     schedule: "0 */6 * * *"
@@ -564,7 +526,6 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   # ------------------------------------------------------------------------------
   # Restore jobs
   #
@@ -576,24 +537,18 @@ jobs:
   #
   # For restoring dont create the site through create site the Restore job will create the site 
   # ------------------------------------------------------------------------------
-
   restore:
     enabled: false
     siteName: "maneesh.test"
-
     s3:
       bucket: "biz-backups"
       region: "us-east-1"
       prefix: "frappe-backups"
-
       databaseFile: "20261014_144053-manu_test-database.sql.gz"
       publicFilesFile: "20261014_144053-manu_test-files.tar"
       privateFilesFile: "20261014_144053-manu_test-private-files.tar"
-
       existingSecret: "frappe-s3-credentials"
-
     backoffLimit: 0
-
   # ------------------------------------------------------------------------------
   # Migrate jobs
   #
@@ -608,7 +563,6 @@ jobs:
   #
   # This applies to both `migrate` and `migrateMultipleSites`,
   # ------------------------------------------------------------------------------
-
   migrate:
     # jobName: ""
     enabled: false
@@ -619,25 +573,20 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   migrateMultipleSites:
     # jobName: ""
     enabled: false
-
     # Skip failing patches during migration
     skipFailing: false
-
     # List of sites to migrate (processed sequentially)
     sites:
-    - name: "erp.cluster.local"
-      # - name: "accounts.cluster.local"
-
+      - name: "erp.cluster.local"
+        # - name: "accounts.cluster.local"
     backoffLimit: 0
     resources: {}
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   clearCache:
     enabled: false
     # jobName: ""
@@ -658,7 +607,6 @@ jobs:
     nodeSelector: {}
     tolerations: []
     affinity: {}
-
   custom:
     enabled: false
     jobName: ""
@@ -671,25 +619,20 @@ jobs:
     nodeSelector: {}
     affinity: {}
     tolerations: []
-
 nameOverride: ""
 fullnameOverride: ""
-
 serviceAccount:
   # Specifies whether a service account should be created
   create: true
-
 podSecurityContext:
   supplementalGroups: [1000]
-
 securityContext:
   capabilities:
     add:
-    - CAP_CHOWN
+      - CAP_CHOWN
   # readOnlyRootFilesystem: true
   # runAsNonRoot: true
   # runAsUser: 1000
-
 mariadb-sts:
   enabled: false
   image:
@@ -707,8 +650,6 @@ mariadb-sts:
     skip-innodb-read-only-compressed
     character-set-server=utf8mb4
     collation-server=utf8mb4_unicode_ci
-
-
 mariadb-subchart:
   # To enable the classic Bitnami MariaDB subchart, set enabled to true
   # and set mariadb-sts.enabled to false.
@@ -717,11 +658,9 @@ mariadb-subchart:
     repository: bitnamilegacy/mariadb
     tag: "10.6.17-debian-11-r10"
   # Values passed to the bitnami/mariadb subchart can be defined here.
-
 # alias for mariadb-subchart.enabled for backward compatibility
 mariadb:
   enabled: false
-
 dragonfly-cache:
   # Using DragonflyDB: https://www.dragonflydb.io/
   # https://github.com/dragonflydb/dragonfly/tree/main/helm/dragonfly
@@ -730,7 +669,6 @@ dragonfly-cache:
   enabled: false
   # host: ""
   # No persistence for cache
-
 dragonfly-queue:
   # Using DragonflyDB: https://www.dragonflydb.io/
   # https://github.com/dragonflydb/dragonfly/tree/main/helm/dragonfly
@@ -745,10 +683,8 @@ dragonfly-queue:
     size: 8Gi
     # The name of the StorageClass to use. If not specified, the default StorageClass will be used.
     # storageClassName: "nfs"
-
 postgresql:
   enabled: false # alias for postgresql-subchart.enabled
-
 postgresql-subchart:
   # To enable the classic Bitnami PostgreSQL subchart, set enabled to true
   # and set postgresql.enabled to false.
@@ -757,7 +693,6 @@ postgresql-subchart:
     repository: bitnamilegacy/postgresql
     tag: "14"
   # Values passed to the bitnami/postgresql subchart can be defined here.
-
 postgresql-sts:
   enabled: false
   image:
@@ -770,7 +705,6 @@ postgresql-sts:
     # storageClass: "nfs"
     size: 8Gi
   resources: {}
-
 redis-cache:
   # To enable the classic Bitnami Redis subchart for cache, set enabled to true
   # and set dragonfly-cache.enabled to false.
@@ -779,7 +713,6 @@ redis-cache:
     repository: bitnamilegacy/redis
     tag: "7.0"
   # Values passed to the bitnami/redis subchart can be defined here.
-
 redis-queue:
   # To enable the classic Bitnami Redis subchart for queue, set enabled to true
   # and set dragonfly-queue.enabled to false.
@@ -788,7 +721,6 @@ redis-queue:
     repository: bitnamilegacy/redis
     tag: "7.0"
   # Values passed to the bitnami/redis subchart can be defined here.
-
 valkey-cache:
   # To enable the official Valkey subchart for cache, set enabled to true
   # and set dragonfly-cache.enabled and redis-cache.enabled to false.
@@ -797,7 +729,6 @@ valkey-cache:
     repository: valkey/valkey
     tag: "7.2" # check for latest version
   # Values passed to the valkey/valkey subchart can be defined here.
-
 valkey-queue:
   # To enable the official Valkey subchart for queue, set enabled to true
   # and set dragonfly-queue.enabled and redis-queue.enabled to false.
