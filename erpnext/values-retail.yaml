@@ -36,7 +36,7 @@ garbd:
       node: talos-worker1
       group: galera-shard-001
       peers: "192.168.0.151:4567,192.168.0.152:4567"
-  # add shard 002 here, with its own node, group and peers
+      # add shard 002 here, with its own node, group and peers
 # Shared Registry Config
 shardRegistry:
   enabled: true
@@ -65,7 +65,7 @@ externalRedis:
     username: "default"
 image:
   repository: 290664756271.dkr.ecr.us-east-1.amazonaws.com/frappe-retail
-  tag: "16"
+  tag: "19"
   pullPolicy: IfNotPresent
 imagePullSecrets:
   - name: ecr-pull
@@ -630,9 +630,9 @@ securityContext:
   capabilities:
     add:
       - CAP_CHOWN
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
+      # readOnlyRootFilesystem: true
+      # runAsNonRoot: true
+      # runAsUser: 1000
 mariadb-sts:
   enabled: false
   image:
@@ -657,7 +657,7 @@ mariadb-subchart:
   image:
     repository: bitnamilegacy/mariadb
     tag: "10.6.17-debian-11-r10"
-  # Values passed to the bitnami/mariadb subchart can be defined here.
+    # Values passed to the bitnami/mariadb subchart can be defined here.
 # alias for mariadb-subchart.enabled for backward compatibility
 mariadb:
   enabled: false
@@ -692,7 +692,7 @@ postgresql-subchart:
   image:
     repository: bitnamilegacy/postgresql
     tag: "14"
-  # Values passed to the bitnami/postgresql subchart can be defined here.
+    # Values passed to the bitnami/postgresql subchart can be defined here.
 postgresql-sts:
   enabled: false
   image:
@@ -712,7 +712,7 @@ redis-cache:
   image:
     repository: bitnamilegacy/redis
     tag: "7.0"
-  # Values passed to the bitnami/redis subchart can be defined here.
+    # Values passed to the bitnami/redis subchart can be defined here.
 redis-queue:
   # To enable the classic Bitnami Redis subchart for queue, set enabled to true
   # and set dragonfly-queue.enabled to false.
@@ -720,7 +720,7 @@ redis-queue:
   image:
     repository: bitnamilegacy/redis
     tag: "7.0"
-  # Values passed to the bitnami/redis subchart can be defined here.
+    # Values passed to the bitnami/redis subchart can be defined here.
 valkey-cache:
   # To enable the official Valkey subchart for cache, set enabled to true
   # and set dragonfly-cache.enabled and redis-cache.enabled to false.
@@ -728,7 +728,7 @@ valkey-cache:
   image:
     repository: valkey/valkey
     tag: "7.2" # check for latest version
-  # Values passed to the valkey/valkey subchart can be defined here.
+    # Values passed to the valkey/valkey subchart can be defined here.
 valkey-queue:
   # To enable the official Valkey subchart for queue, set enabled to true
   # and set dragonfly-queue.enabled and redis-queue.enabled to false.
