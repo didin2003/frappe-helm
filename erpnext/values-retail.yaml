@@ -65,7 +65,7 @@ externalRedis:
     username: "default"
 image:
   repository: 290664756271.dkr.ecr.us-east-1.amazonaws.com/frappe-retail
-  tag: "19"
+  tag: "25"
   pullPolicy: IfNotPresent
 imagePullSecrets:
   - name: ecr-pull
